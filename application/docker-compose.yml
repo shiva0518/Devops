@@ -1,0 +1,54 @@
+services:
+  web:
+    build: ./web
+    environment:
+      APP_UPSTREAM: app
+    ports:
+      - "8080:80"
+    depends_on:
+      - app
+    networks:
+      - frontend
+    restart: unless-stopped
+
+  app:
+    build: ./app
+    environment:
+      DATABASE_URL: "postgresql://personapp:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in application/.env}@db:5432/persondb"
+    expose:
+      - "8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - frontend
+      - backend
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: persondb
+      POSTGRES_USER: personapp
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in application/.env}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    expose:
+      - "5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U personapp -d persondb"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  frontend:
+  backend:
+    internal: true
