@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: person-web
+  namespace: personapp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: person-web
+  template:
+    metadata:
+      labels:
+        app: person-web
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: nginx
+          image: YOUR_ACR_NAME.azurecr.io/person-web:REPLACE_WITH_TAG
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: APP_UPSTREAM
+              value: person-api
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: person-web
+  namespace: personapp
+spec:
+  type: ClusterIP
+  selector:
+    app: person-web
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
